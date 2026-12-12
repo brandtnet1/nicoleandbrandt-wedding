@@ -1,15 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  AppBar,
   Box,
   Button,
   Chip,
   Container,
   Grid,
-  IconButton,
-  Menu,
-  MenuItem,
   Paper,
   Stack,
   Table,
@@ -19,20 +15,13 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Toolbar,
-  Tooltip,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import FavoriteIcon from '@mui/icons-material/Favorite';
-import FlightIcon from '@mui/icons-material/Flight';
-import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import LoginIcon from '@mui/icons-material/Login';
 import LogoutIcon from '@mui/icons-material/Logout';
-import MenuIcon from '@mui/icons-material/Menu';
-import RestaurantIcon from '@mui/icons-material/Restaurant';
-import SendIcon from '@mui/icons-material/Send';
 import {
   addDoc,
   collection,
@@ -45,8 +34,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  startAt,
-  endAt,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -57,12 +44,9 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { Link as RouterLink, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Link as RouterLink, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useLenis } from 'lenis/react';
-import cashAppQr from './assets/cash-app-qr.png';
-import venmoQr from './assets/venmo-qr.png';
-import zelleQr from './assets/zelle-qr-only.png';
 import skiingPhoto from './assets/2054a7e9-5d16-4d14-b534-666dd2c1f1e4.jpg';
 import snowboardPhoto from './assets/33e65d3c-9964-49dd-bbb7-8ef78d376844.jpg';
 import mountainPhoto from './assets/6a3a3eee-1644-4338-a935-50c4e0fe8045.jpg';
@@ -70,7 +54,7 @@ import beachPhoto from './assets/96d9ac2b-d076-4de8-8e6f-61009e6f5516.jpg';
 import lakesidePhoto from './assets/c6677703-2554-402c-856a-e16e8f0ea376.jpg';
 import vineyardPhoto from './assets/fa4fb6ca-39ce-4bf9-8c0a-23a118f6c8d8.jpg';
 import { auth, db, firebaseEnabled, googleProvider } from './lib/firebase';
-import { wedding } from './content/wedding';
+import { wedding, weddingDayPhotos, type RecapPhoto } from './content/wedding';
 
 type Status = 'idle' | 'saving' | 'saved' | 'error';
 type LoadStatus = 'idle' | 'loading' | 'loaded' | 'error';
@@ -94,15 +78,9 @@ type InvitationAdminRecord = GuestRecord & {
   };
   notes?: string;
 };
-type Invitation = {
-  id: string;
-  partyName: string;
-  guests: InvitationGuest[];
-};
 type LookupMatch = { invitationId: string; guestName: string; partyName: string };
 type Attendance = 'yes' | 'no';
 type RsvpResponse = { guestId?: string; name: string; wedding: Attendance; welcomeEvent: Attendance };
-type GuestResponse = Record<string, RsvpResponse>;
 type RsvpRecord = {
   id: string;
   invitationId: string;
@@ -132,43 +110,13 @@ type GuestbookRecord = GuestRecord & {
   message?: string;
 };
 
-const navItems = [
-  { label: 'Home', path: '/' },
-  { label: 'RSVP', path: '/rsvp' },
-  { label: 'Travel', path: '/travel' },
-  { label: 'Registry', path: '/registry' },
-  { label: 'Guestbook', path: '/guestbook' },
-];
-
-const weddingDate = new Date('2026-11-28T16:00:00-05:00');
-
-const honeymoonContributionOptions = [
-  {
-    name: 'Venmo',
-    detail: 'Scan the code or open Venmo to send a contribution directly to us.',
-    image: venmoQr,
-    url: 'https://venmo.com/u/brandtsmith123',
-  },
-  {
-    name: 'Cash App',
-    detail: 'Scan the code or open Cash App to send a contribution directly to us.',
-    image: cashAppQr,
-    url: 'https://cash.app/$sbrandt561',
-  },
-  {
-    name: 'Zelle',
-    detail: 'Scan this code in your banking app to send a contribution directly to us.',
-    image: zelleQr,
-  },
-];
-
-const storyPhotos = [
-  { src: mountainPhoto, alt: 'Nicole and Brandt on a snowy mountain adventure.' },
-  { src: skiingPhoto, alt: 'Nicole and Brandt skiing together during a snowfall.' },
-  { src: snowboardPhoto, alt: 'Nicole and Brandt taking a snowy day selfie on the slopes.' },
-  { src: beachPhoto, alt: 'Nicole and Brandt together on the beach.' },
-  { src: lakesidePhoto, alt: 'Nicole and Brandt overlooking a lakeside view.' },
-  { src: vineyardPhoto, alt: 'Nicole and Brandt enjoying a vineyard visit together.' },
+const storyPhotos: readonly RecapPhoto[] = [
+  { src: mountainPhoto, caption: 'Mountain days', alt: 'Nicole and Brandt on a snowy mountain adventure.' },
+  { src: skiingPhoto, caption: 'Snowfall on the slopes', alt: 'Nicole and Brandt skiing together during a snowfall.' },
+  { src: snowboardPhoto, caption: 'A day on the boards', alt: 'Nicole and Brandt taking a snowy day selfie on the slopes.' },
+  { src: beachPhoto, caption: 'By the water', alt: 'Nicole and Brandt together on the beach.' },
+  { src: lakesidePhoto, caption: 'Lakeside together', alt: 'Nicole and Brandt overlooking a lakeside view.' },
+  { src: vineyardPhoto, caption: 'A vineyard afternoon', position: 'center 22%', alt: 'Nicole and Brandt enjoying a vineyard visit together.' },
 ];
 
 function firebaseMessage() {
@@ -202,10 +150,6 @@ function searchKeysForName(name: string) {
 
 function isSearchableGuestName(name: string) {
   return !['guest', 'wife', 'kid', '& kid'].includes(name.trim().toLowerCase());
-}
-
-function isGuestPlaceholder(name: string) {
-  return name.toLowerCase().includes('guest');
 }
 
 function cleanGuestName(name: string) {
@@ -256,24 +200,6 @@ function uniqueMatches(matches: LookupMatch[]) {
   return Array.from(new Map(matches.map((match) => [`${match.invitationId}:${match.guestName}`, match])).values());
 }
 
-function uniqueInvitationMatches(matches: LookupMatch[]) {
-  return Array.from(new Map(matches.map((match) => [match.invitationId, match])).values());
-}
-
-async function searchInvitationNames(term: string) {
-  if (!db) throw new Error('Firebase is not configured.');
-  const normalized = normalizeName(term);
-  if (normalized.length < 2) return [];
-  const snapshot = await getDocs(query(
-    collection(db, 'inviteNameSearch'),
-    orderBy('searchKey'),
-    startAt(normalized),
-    endAt(`${normalized}\uf8ff`),
-    limit(12),
-  ));
-  return uniqueInvitationMatches(snapshot.docs.map((document) => document.data() as LookupMatch));
-}
-
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
@@ -292,282 +218,174 @@ function authErrorMessage(error: unknown) {
   return 'Google sign-in failed.';
 }
 
-function rsvpErrorMessage(error: unknown) {
-  const code = typeof error === 'object' && error && 'code' in error
-    ? String((error as { code: unknown }).code)
-    : '';
-
-  if (code === 'permission-denied') {
-    return 'We could not save your RSVP because the RSVP service rejected it. Your response has not been saved. Please contact Nicole and Brandt so we can help.';
-  }
-  if (code === 'unavailable' || code === 'deadline-exceeded') {
-    return 'We could not reach the RSVP service. Your response has not been saved. Check your connection and try again.';
-  }
-  if (code === 'failed-precondition') {
-    return 'The RSVP service needs attention before it can save your response. Your response has not been saved. Please contact Nicole and Brandt so we can help.';
-  }
-  return 'We could not save your RSVP. Your response has not been saved. Please try again, and contact Nicole and Brandt if it still does not work.';
-}
-
 function App() {
-  const location = useLocation();
-
   return (
     <Box className="app-shell">
-      <Nav />
+      <RecapNav />
       <ScrollToTop />
-      <Box component="main" className="page-main">
-        <AnimatePresence mode="wait">
-          <Routes location={location} key={location.pathname}>
-            <Route path="/" element={<PageTransition><HomeOrRsvp /></PageTransition>} />
-            <Route path="/rsvp" element={<PageTransition><RsvpPage /></PageTransition>} />
-            <Route path="/rsvp/:invitationId" element={<PageTransition><RsvpPage /></PageTransition>} />
-            <Route path="/travel" element={<PageTransition><TravelPage /></PageTransition>} />
-            <Route path="/registry" element={<PageTransition><RegistryPage /></PageTransition>} />
-            <Route path="/guestbook" element={<PageTransition><GuestbookPage /></PageTransition>} />
-            <Route path="/admin" element={<PageTransition><AdminPage /></PageTransition>} />
-          </Routes>
-        </AnimatePresence>
-      </Box>
-      <Footer />
+      <main id="main-content" className="page-main" tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<RecapEntry />} />
+          <Route path="/guestbook" element={<GuestbookPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <footer className="recap-footer">
+        <p>With love, Nicole &amp; Brandt</p>
+        <p>{wedding.date} · {wedding.city}</p>
+      </footer>
     </Box>
-  );
-}
-
-function PageTransition({ children }: { children: React.ReactNode }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -12 }}
-      transition={{ duration: 0.25, ease: [0.2, 0.9, 0.2, 1] }}
-    >
-      {children}
-    </motion.div>
   );
 }
 
 function ScrollToTop() {
-  const location = useLocation();
+  const { pathname, hash } = useLocation();
   const lenis = useLenis();
-
   useEffect(() => {
-    if (lenis) {
-      lenis.scrollTo(0, { immediate: true });
-    } else {
-      window.scrollTo(0, 0);
-    }
-  }, [location.pathname, lenis]);
-
+    if (hash) return;
+    if (lenis) lenis.scrollTo(0, { immediate: true });
+    else window.scrollTo(0, 0);
+  }, [pathname, hash, lenis]);
   return null;
 }
 
-function HomeOrRsvp() {
+function RecapEntry() {
   const location = useLocation();
-  return new URLSearchParams(location.search).has('rsvp') || location.hash.startsWith('#/rsvp/')
-    ? <RsvpPage />
-    : <Home />;
+  let hasOldRsvpQuery = false;
+  new URLSearchParams(location.search).forEach((_, key) => {
+    if (key.toLowerCase() === 'rsvp') hasOldRsvpQuery = true;
+  });
+  if (hasOldRsvpQuery || /^#\/?rsvp(?:\/|$)/i.test(location.hash)) {
+    return <Navigate to="/" replace />;
+  }
+  return <RecapHome />;
 }
 
-function Nav() {
-  const [anchor, setAnchor] = useState<null | HTMLElement>(null);
-  const location = useLocation();
-
+function RecapNav() {
   return (
-    <AppBar className="glass-nav" color="inherit" elevation={0} position="sticky">
-      <Toolbar sx={{ gap: 2 }}>
-        <Typography component={RouterLink} to="/" variant="h6" sx={{ color: 'inherit', flexGrow: 1, fontWeight: 800, textDecoration: 'none' }}>
-          {wedding.couple}
-        </Typography>
-        <Stack direction="row" spacing={0.5} sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center' }}>
-          {navItems.map((item) => (
-            <Button
-              key={item.path}
-              component={NavLink}
-              to={item.path}
-              color={location.pathname === item.path ? 'primary' : 'inherit'}
-              variant={location.pathname === item.path ? 'outlined' : 'text'}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </Stack>
-        <Tooltip title="Navigation">
-          <IconButton onClick={(event) => setAnchor(event.currentTarget)} sx={{ display: { md: 'none' } }}>
-            <MenuIcon />
-          </IconButton>
-        </Tooltip>
-        <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-          {navItems.map((item) => (
-            <MenuItem key={item.path} component={RouterLink} to={item.path} onClick={() => setAnchor(null)}>
-              {item.label}
-            </MenuItem>
-          ))}
-        </Menu>
-      </Toolbar>
-    </AppBar>
+    <header className="recap-nav">
+      <div className="recap-nav-inner">
+        <RouterLink className="recap-brand" to="/">{wedding.couple}</RouterLink>
+        <nav className="recap-nav-links" aria-label="Wedding site">
+          <a href="/#photos">Photos</a>
+          <NavLink to="/guestbook">Guestbook</NavLink>
+        </nav>
+      </div>
+    </header>
   );
 }
 
-function Home() {
-  return (
-    <>
-      <Hero />
-      <Section title="Wedding Details">
-        <Grid container spacing={3}>
-          {[
-            ['Date', wedding.date],
-            ['Ceremony', wedding.ceremonyTime],
-            ['Location', `${wedding.venue}, ${wedding.city}`],
-          ].map(([label, value], index) => (
-            <Grid key={label} size={{ xs: 12, md: 4 }}>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: index * 0.1, ease: [0.2, 0.9, 0.2, 1] }}
-              >
-                <InfoCard label={label} value={value} />
-              </motion.div>
-            </Grid>
-          ))}
-        </Grid>
-      </Section>
-      <Section title="Countdown" tone="ember">
-        <Countdown />
-      </Section>
-      <Section title="A Few of Our Favorite Adventures" tone="cream">
-        <OurStoryGallery />
-      </Section>
-      <Section title="Weekend Preview" tone="cream">
-        <Paper className="timeline-panel" sx={{ maxWidth: 860, mx: 'auto', overflow: 'hidden' }}>
-          {wedding.schedule.map((item, index) => (
-            <motion.div
-              key={item.title}
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: index * 0.08, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Box
-                className="timeline-row"
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: { xs: '1fr', sm: '132px 1fr' },
-                  gap: { xs: 0.5, sm: 3 },
-                  p: { xs: 2.5, md: 3 },
-                  borderBottom: index === wedding.schedule.length - 1 ? 0 : '1px solid #eadfce',
-                }}
-              >
-                <Typography variant="overline" color="secondary" sx={{ fontWeight: 800 }}>
-                  {item.time}
-                </Typography>
-                <Box>
-                  <Typography variant="h5">{item.title}</Typography>
-                  <Typography color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>{item.detail}</Typography>
-                </Box>
-              </Box>
-            </motion.div>
-          ))}
-        </Paper>
-      </Section>
-      <Section title="Travel & FAQ">
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: 0.0, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Paper sx={{ p: 3, height: '100%' }}>
-                <FlightIcon color="primary" />
-                <Typography variant="h5" sx={{ mt: 1 }}>Getting there</Typography>
-                <Typography color="text.secondary">Fly into ATL. The venue is north of Atlanta in Woodstock, so guests should plan for extra travel time from the airport, especially with holiday weekend traffic.</Typography>
-              </Paper>
-            </motion.div>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.4, delay: 0.08, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Paper sx={{ p: 3, height: '100%' }}>
-                <Stack spacing={1.25} sx={{ alignItems: 'flex-start' }}>
-                  <RestaurantIcon color="primary" />
-                  <Typography variant="h5">Weekend plans</Typography>
-                  <Typography color="text.secondary">Find venue directions, recommended hotels, and other travel details for the wedding weekend.</Typography>
-                  <Button component={RouterLink} to="/travel" variant="outlined">Explore travel details</Button>
-                </Stack>
-              </Paper>
-            </motion.div>
-          </Grid>
-          {wedding.faqs.map((faq, index) => (
-            <Grid key={faq.q} size={{ xs: 12, md: 6 }}>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: 0.1 + index * 0.08, ease: [0.2, 0.9, 0.2, 1] }}
-              >
-                <Paper sx={{ p: 3, height: '100%' }}>
-                  <Stack spacing={1.25} sx={{ alignItems: 'flex-start' }}>
-                    <Typography variant="h6">{faq.q}</Typography>
-                    <Typography color="text.secondary">{faq.a}</Typography>
-                    {faq.link && <Button component={RouterLink} to={faq.link.to} variant="text" size="small" sx={{ px: 0 }}>{faq.link.label}</Button>}
-                  </Stack>
-                </Paper>
-              </motion.div>
-            </Grid>
-          ))}
-        </Grid>
-      </Section>
-    </>
-  );
-}
+function RecapHome() {
+  const [active, setActive] = useState<{ gallery: readonly RecapPhoto[]; index: number } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const photo = active === null ? null : active.gallery[active.index];
 
-function Hero() {
+  useEffect(() => {
+    if (active !== null && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [active]);
+
+  function step(delta: number) {
+    setActive((selected) => selected === null ? null : {
+      ...selected,
+      index: (selected.index + delta + selected.gallery.length) % selected.gallery.length,
+    });
+  }
+
+  function onClose() {
+    setActive(null);
+    opener.current?.focus({ preventScroll: true });
+  }
+
+  function gallery(photos: readonly RecapPhoto[]) {
+    return (
+        <div className="recap-gallery">
+          {photos.map(({ src, alt, caption, position }, index) => (
+            <button
+              type="button" className="recap-gallery-card" key={src}
+              aria-label={`Open photo: ${caption}`}
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                setActive({ gallery: photos, index });
+              }}
+            >
+              <img loading="lazy" decoding="async" src={src} alt={alt} style={position ? { objectPosition: position } : undefined} />
+              <span>{caption}</span>
+            </button>
+          ))}
+        </div>
+    );
+  }
+
   return (
-    <Box
-      component="header"
-      className="hero-stage"
-      sx={{
-        minHeight: { xs: '78svh', md: '84svh' },
-        display: 'flex',
-        alignItems: 'end',
-        color: 'white',
-        background:
-          'linear-gradient(180deg, rgba(34, 27, 21, .10), rgba(34, 27, 21, .82)), url(https://images.squarespace-cdn.com/content/v1/696bfd55754a6a4c291df382/89c6b496-12a2-4aa6-a890-230cf63f3336/IMG_0304.JPG?format=1000w)',
-        backgroundPosition: { xs: 'center top', md: 'center 44%' },
-        backgroundSize: 'cover',
-      }}
-    >
-      <Box className="hero-ambient" aria-hidden="true" />
-      <Box className="fall-leaves" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, index) => (
-          <span key={index} style={{ '--i': index } as CSSProperties} />
-        ))}
-      </Box>
-      <Container sx={{ pb: { xs: 7, md: 9 } }}>
-        <Stack className="hero-copy" spacing={2.5} sx={{ maxWidth: 760 }}>
-          <Chip className="date-chip" label={wedding.date} sx={{ alignSelf: 'start', bgcolor: '#fff8ed', color: '#6f321f', fontWeight: 800 }} />
-          <Typography className="hero-title" variant="h1" sx={{ fontSize: { xs: 56, md: 104 }, lineHeight: 0.92 }}>
-            {wedding.couple}
-          </Typography>
-          <Typography variant="h5" sx={{ maxWidth: 660 }}>
-            A fall wedding at {wedding.venue} in {wedding.city}.
-          </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <Button className="ghost-button" component={RouterLink} to="/rsvp" variant="outlined" size="large" sx={{ color: 'white', borderColor: 'white' }}>RSVP</Button>
-            <Button className="ghost-button" component={RouterLink} to="/travel" variant="outlined" size="large" sx={{ color: 'white', borderColor: 'white' }}>Travel</Button>
-            <Button className="ghost-button" component={RouterLink} to="/registry" variant="outlined" size="large" sx={{ color: 'white', borderColor: 'white' }}>Registry</Button>
-            <Button className="ghost-button" component={RouterLink} to="/guestbook" variant="outlined" size="large" sx={{ color: 'white', borderColor: 'white' }}>Guestbook</Button>
-          </Stack>
-        </Stack>
-      </Container>
-    </Box>
+    <div className="recap-page">
+      <section className="recap-hero" aria-labelledby="recap-title">
+        <div className="recap-hero-copy">
+          <p className="recap-eyebrow">{wedding.date} · {wedding.city}</p>
+          <h1 id="recap-title">Thank you for celebrating with us.</h1>
+          <p>Whether you made the trip, raised a glass, hit the dance floor, or sent love from afar, thank you for being part of our wedding. You made it a day we’ll always remember.</p>
+          <div className="recap-actions">
+            <a className="recap-button" href="#photos">See the photos</a>
+          </div>
+        </div>
+        <figure className="recap-hero-photo">
+          <img src={lakesidePhoto} alt="Nicole and Brandt together on a wooden deck surrounded by trees." fetchPriority="high" />
+          <figcaption>From our story, before the wedding</figcaption>
+        </figure>
+      </section>
+
+      <section id="photos" className="recap-section" aria-labelledby="album-title">
+        <p className="recap-eyebrow">The celebration at {wedding.venue}</p>
+        <h2 id="album-title">The wedding album</h2>
+        {weddingDayPhotos.length ? gallery(weddingDayPhotos) : (
+          <div className="recap-album-note">
+            <p>We’ll add photos from the wedding here when the album is ready to share. In the meantime, here are a few favorites from our adventures together.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="recap-section" aria-labelledby="story-title">
+        <p className="recap-eyebrow">A few favorites from our story</p>
+        <h2 id="story-title">Before we said “I do”</h2>
+        {gallery(storyPhotos)}
+      </section>
+
+      <section className="recap-section recap-signoff" aria-labelledby="guestbook-invite">
+        <p className="recap-eyebrow">The memories we get to keep</p>
+        <h2 id="guestbook-invite">What’s a moment you’ll remember?</h2>
+        <p>A favorite toast, a dance-floor story, or a note from afar. We’d love to read it.</p>
+        <div className="recap-actions">
+          <RouterLink className="recap-button" to="/guestbook">Leave us a note</RouterLink>
+        </div>
+      </section>
+
+      <dialog
+        className="recap-dialog" ref={dialog} aria-labelledby="photo-dialog-title"
+        onClose={onClose}
+        onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            step(event.key === 'ArrowRight' ? 1 : -1);
+          }
+        }}
+        data-lenis-prevent
+      >
+        <div className="recap-dialog-head">
+          <h2 id="photo-dialog-title">{active?.gallery === weddingDayPhotos ? 'Wedding photos' : 'Photos from our story'}</h2>
+          <button type="button" onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+        {photo && <>
+          <img src={photo.src} alt={photo.alt} />
+          <div className="recap-dialog-tools">
+            <button type="button" onClick={() => step(-1)}>Previous</button>
+            <p aria-live="polite">{(active?.index ?? 0) + 1} of {active?.gallery.length} · {photo.caption}</p>
+            <button type="button" onClick={() => step(1)}>Next</button>
+          </div>
+        </>}
+      </dialog>
+    </div>
   );
 }
 
@@ -605,748 +423,6 @@ function PageHeader({ title, eyebrow, children }: { title: string; eyebrow: stri
   );
 }
 
-function InfoCard({ label, value }: { label: string; value: string }) {
-  return (
-    <Paper className="lift-card" sx={{ p: 3, height: '100%' }}>
-      <Typography variant="overline" color="secondary">{label}</Typography>
-      <Typography variant="h5">{value}</Typography>
-    </Paper>
-  );
-}
-
-function OurStoryGallery() {
-  const prefersReducedMotion = useReducedMotion();
-  const [activeStoryIndex, setActiveStoryIndex] = useState(0);
-  const [activeMobileIndex, setActiveMobileIndex] = useState(0);
-  const mobileGalleryRef = useRef<HTMLDivElement>(null);
-  const desktopPhotos = [
-    storyPhotos[(activeStoryIndex + 1) % storyPhotos.length],
-    storyPhotos[activeStoryIndex],
-    storyPhotos[(activeStoryIndex + 2) % storyPhotos.length],
-  ];
-
-  useEffect(() => {
-    if (prefersReducedMotion) return undefined;
-    const timer = window.setInterval(() => {
-      setActiveStoryIndex((current) => (current + 1) % storyPhotos.length);
-    }, 6500);
-    return () => window.clearInterval(timer);
-  }, [prefersReducedMotion]);
-
-  const selectMobilePhoto = (index: number) => {
-    const photo = mobileGalleryRef.current?.children.item(index);
-    photo?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
-  };
-
-  const handleMobileScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const { clientWidth, scrollLeft } = event.currentTarget;
-    if (clientWidth === 0) return;
-    setActiveMobileIndex(Math.min(storyPhotos.length - 1, Math.round(scrollLeft / clientWidth)));
-  };
-
-  return (
-    <>
-      <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1fr)', gap: 2.5, maxWidth: 1040, mx: 'auto' }}>
-        {desktopPhotos.map((photo, index) => (
-          <RotatingStoryPhoto key={index} photo={photo} prefersReducedMotion={prefersReducedMotion} />
-        ))}
-      </Box>
-      <Stack direction="row" spacing={0.4} sx={{ display: { xs: 'none', md: 'flex' }, justifyContent: 'center', mt: 1.5 }}>
-        {storyPhotos.map((photo, index) => (
-          <IconButton key={photo.src} aria-label={`Show photo ${index + 1} of ${storyPhotos.length}`} onClick={() => setActiveStoryIndex(index)} size="small" sx={{ p: 0.5 }}>
-            <Box sx={{ width: index === activeStoryIndex ? 22 : 7, height: 7, borderRadius: 99, bgcolor: index === activeStoryIndex ? 'secondary.main' : 'rgba(90, 71, 54, 0.35)', transition: 'width 280ms ease' }} />
-          </IconButton>
-        ))}
-      </Stack>
-      <Box
-        ref={mobileGalleryRef}
-        aria-label="Photo gallery"
-        onScroll={handleMobileScroll}
-        sx={{
-          display: { xs: 'flex', md: 'none' },
-          overflowX: 'auto',
-          scrollSnapType: 'x mandatory',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-        }}
-      >
-        {storyPhotos.map((photo) => (
-          <Box key={photo.src} sx={{ flex: '0 0 100%', scrollSnapAlign: 'center', overflow: 'hidden', borderRadius: 3, aspectRatio: '3 / 4', boxShadow: '0 18px 40px rgba(45, 41, 36, 0.16)' }}>
-            <Box component="img" src={photo.src} alt={photo.alt} sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-          </Box>
-        ))}
-      </Box>
-      <Stack direction="row" spacing={0.4} sx={{ display: { xs: 'flex', md: 'none' }, justifyContent: 'center', mt: 1.5 }}>
-        {storyPhotos.map((photo, index) => (
-          <IconButton key={photo.src} aria-label={`Show photo ${index + 1} of ${storyPhotos.length}`} onClick={() => selectMobilePhoto(index)} size="small" sx={{ p: 0.5 }}>
-            <Box sx={{ width: index === activeMobileIndex ? 22 : 7, height: 7, borderRadius: 99, bgcolor: index === activeMobileIndex ? 'secondary.main' : 'rgba(90, 71, 54, 0.35)', transition: 'width 180ms ease' }} />
-          </IconButton>
-        ))}
-      </Stack>
-    </>
-  );
-}
-
-function RotatingStoryPhoto({ photo, prefersReducedMotion }: { photo: typeof storyPhotos[number]; prefersReducedMotion: boolean | null }) {
-  return (
-    <Box sx={{ position: 'relative', minHeight: 470, overflow: 'hidden', borderRadius: 3, boxShadow: '0 18px 40px rgba(45, 41, 36, 0.16)' }}>
-      <AnimatePresence initial={false}>
-        <motion.img
-          key={photo.src}
-          src={photo.src}
-          alt={photo.alt}
-          initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.06 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-          transition={prefersReducedMotion ? { duration: 0 } : { opacity: { duration: 1.2, ease: [0.22, 0.61, 0.36, 1] }, scale: { duration: 1.35, ease: [0.22, 0.61, 0.36, 1] } }}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', objectFit: 'cover', willChange: 'opacity, transform' }}
-        />
-      </AnimatePresence>
-    </Box>
-  );
-}
-
-function Countdown() {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const remaining = Math.max(0, weddingDate.getTime() - now);
-  const days = Math.floor(remaining / 86_400_000);
-  const hours = Math.floor((remaining / 3_600_000) % 24);
-  const minutes = Math.floor((remaining / 60_000) % 60);
-  const seconds = Math.floor((remaining / 1_000) % 60);
-
-  return (
-    <Box className="countdown-grid">
-      {[
-        ['Days', days],
-        ['Hours', hours],
-        ['Minutes', minutes],
-        ['Seconds', seconds],
-      ].map(([label, value], index) => (
-        <motion.div
-          key={label}
-          initial={{ opacity: 0, y: 20, scale: 0.95 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.4, delay: index * 0.1, ease: [0.2, 0.9, 0.2, 1] }}
-        >
-          <Paper className="countdown-tile">
-            <Typography variant="h2">{String(value).padStart(2, '0')}</Typography>
-            <Typography variant="overline">{label}</Typography>
-          </Paper>
-        </motion.div>
-      ))}
-    </Box>
-  );
-}
-
-function RsvpPage() {
-  return (
-    <>
-      <PageHeader title="RSVP" eyebrow="Celebrate with us">
-        <Typography variant="h6">Please respond by {wedding.rsvpDeadline}. Ceremony timing is currently {wedding.ceremonyTime}.</Typography>
-      </PageHeader>
-      <Section title="Your Response">
-        <RsvpForm />
-      </Section>
-    </>
-  );
-}
-
-function RsvpForm() {
-  const { invitationId } = useParams();
-  const location = useLocation();
-  const queryInvitationId = new URLSearchParams(location.search).get('rsvp') ?? undefined;
-  const hashInvitationId = location.hash.startsWith('#/rsvp/')
-    ? decodeURIComponent(location.hash.replace('#/rsvp/', '').split('?')[0] ?? '')
-    : undefined;
-  const directInvitationId = invitationId ?? queryInvitationId ?? hashInvitationId;
-  const [status, setStatus] = useState<Status>('idle');
-  const [searchStatus, setSearchStatus] = useState<LoadStatus>('idle');
-  const [searchName, setSearchName] = useState('');
-  const [editEmail, setEditEmail] = useState('');
-  const [invitation, setInvitation] = useState<Invitation | null>(null);
-  const [lookupMatches, setLookupMatches] = useState<LookupMatch[]>([]);
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [responses, setResponses] = useState<GuestResponse>({});
-  const [existingRsvpId, setExistingRsvpId] = useState('');
-  const [nameSearchNeedsEmail, setNameSearchNeedsEmail] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const message = firebaseMessage();
-
-  const hasExistingRsvp = async (invitationId: string) => {
-    if (!db) throw new Error('Firebase is not configured.');
-    return (await getDoc(doc(db, 'rsvps', invitationId))).exists();
-  };
-
-  const filterOpenInvitations = async (matches: LookupMatch[]) => {
-    const availability = await Promise.all(matches.map(async (match) => ({
-      match,
-      hasRsvp: await hasExistingRsvp(match.invitationId),
-    })));
-    return uniqueInvitationMatches(availability.filter((item) => !item.hasRsvp).map((item) => item.match));
-  };
-
-  const loadInvitation = async (invitationId: string, mode: 'new' | 'edit' = 'edit') => {
-    if (!db) throw new Error('Firebase is not configured.');
-    const invitationDoc = await getDoc(doc(db, 'invitations', invitationId));
-    if (!invitationDoc.exists()) {
-      setSearchStatus('loaded');
-      return;
-    }
-    const data = invitationDoc.data();
-    const nextInvitation = {
-      id: invitationDoc.id,
-      partyName: String(data.partyName ?? ''),
-      guests: (data.guests ?? []) as InvitationGuest[],
-    };
-    setInvitation(nextInvitation);
-    const rsvpDoc = await getDoc(doc(db, 'rsvps', invitationDoc.id));
-    if (rsvpDoc.exists()) {
-      if (mode === 'new') {
-        setInvitation(null);
-        setNameSearchNeedsEmail(true);
-        setSearchStatus('loaded');
-        return;
-      }
-      const rsvpData = rsvpDoc.data() as RsvpRecord;
-      setExistingRsvpId(rsvpDoc.id);
-      setEmail(rsvpData.contactEmail ?? '');
-      setPhone(rsvpData.contactPhone ?? '');
-      setResponses(Object.fromEntries(nextInvitation.guests.map((guest) => {
-        const existing = rsvpData.responses?.find((response) => response.guestId === guest.id || (!response.guestId && response.name === guest.name));
-        return [
-          guest.id,
-          existing
-            ? { guestId: guest.id, name: existing.name, wedding: existing.wedding, welcomeEvent: existing.welcomeEvent }
-            : { guestId: guest.id, name: guest.name, wedding: 'yes', welcomeEvent: 'yes' },
-        ];
-      })));
-    } else {
-      setExistingRsvpId('');
-      setEmail('');
-      setPhone('');
-      setResponses(Object.fromEntries(nextInvitation.guests.map((guest) => [
-        guest.id,
-        { guestId: guest.id, name: guest.name, wedding: 'yes', welcomeEvent: 'yes' },
-      ])));
-    }
-    setSearchStatus('loaded');
-  };
-
-  useEffect(() => {
-    if (!directInvitationId) return;
-    setSearchStatus('loading');
-    setStatus('idle');
-    setInvitation(null);
-    setLookupMatches([]);
-    setNameSearchNeedsEmail(false);
-    loadInvitation(directInvitationId, 'edit').catch(() => setSearchStatus('error'));
-  }, [directInvitationId]);
-
-  const searchByName = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSearchStatus('loading');
-    setStatus('idle');
-    setInvitation(null);
-    setLookupMatches([]);
-    setNameSearchNeedsEmail(false);
-    try {
-      if (!db) throw new Error('Firebase is not configured.');
-      const lookup = await getDoc(doc(db, 'inviteLookups', normalizeName(searchName)));
-      if (!lookup.exists()) {
-        const partialMatches = await filterOpenInvitations(await searchInvitationNames(searchName));
-        if (partialMatches.length === 1) {
-          await loadInvitation(partialMatches[0].invitationId, 'new');
-          return;
-        }
-        setLookupMatches(partialMatches);
-        setSearchStatus('loaded');
-        return;
-      }
-      const lookupData = lookup.data();
-      const rawMatches = Array.isArray(lookupData.matches)
-        ? lookupData.matches as LookupMatch[]
-        : lookupData.invitationId
-          ? [{ invitationId: String(lookupData.invitationId), guestName: String(lookupData.guestName ?? searchName), partyName: String(lookupData.partyName ?? '') }]
-          : [];
-      const matches = await filterOpenInvitations(rawMatches);
-      if (matches.length > 1) {
-        setLookupMatches(matches);
-        setSearchStatus('loaded');
-        return;
-      }
-      const invitationId = String(matches[0]?.invitationId ?? lookupData.invitationId ?? '');
-      if (!invitationId) {
-        setSearchStatus('loaded');
-        return;
-      }
-      await loadInvitation(invitationId, 'new');
-    } catch {
-      setSearchStatus('error');
-    }
-  };
-
-  const searchByEmail = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSearchStatus('loading');
-    setStatus('idle');
-    setInvitation(null);
-    setLookupMatches([]);
-    setNameSearchNeedsEmail(false);
-    try {
-      if (!db) throw new Error('Firebase is not configured.');
-      const lookup = await getDoc(doc(db, 'rsvpEmailLookups', normalizeEmail(editEmail)));
-      if (!lookup.exists()) {
-        setSearchStatus('loaded');
-        return;
-      }
-      await loadInvitation(String(lookup.data().invitationId), 'edit');
-    } catch {
-      setSearchStatus('error');
-    }
-  };
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!invitation) return;
-    setStatus('saving');
-    setSubmitError('');
-    try {
-      if (!db) throw new Error('Firebase is not configured.');
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'rsvps', invitation.id), {
-        invitationId: invitation.id,
-        invitationName: invitation.partyName,
-        contactEmail: email,
-        contactPhone: phone,
-        responses: Object.values(responses),
-        updatedAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
-      });
-      batch.set(doc(db, 'rsvpEmailLookups', normalizeEmail(email)), {
-        invitationId: invitation.id,
-        contactEmail: normalizeEmail(email),
-        updatedAt: serverTimestamp(),
-      });
-      await batch.commit();
-      setExistingRsvpId(invitation.id);
-      setStatus('saved');
-    } catch (caught) {
-      setSubmitError(rsvpErrorMessage(caught));
-      setStatus('error');
-    }
-  };
-
-  const updateResponse = (guest: InvitationGuest, field: 'wedding' | 'welcomeEvent', value: Attendance | null) => {
-    if (!value) return;
-    setResponses((currentResponses) => ({
-      ...currentResponses,
-      [guest.id]: {
-        guestId: guest.id,
-        name: currentResponses[guest.id]?.name ?? guest.name,
-        wedding: currentResponses[guest.id]?.wedding ?? 'yes',
-        welcomeEvent: currentResponses[guest.id]?.welcomeEvent ?? 'yes',
-        [field]: value,
-      },
-    }));
-  };
-
-  const updateGuestName = (guest: InvitationGuest, name: string) => {
-    setResponses((currentResponses) => ({
-      ...currentResponses,
-      [guest.id]: {
-        guestId: guest.id,
-        name,
-        wedding: currentResponses[guest.id]?.wedding ?? 'yes',
-        welcomeEvent: currentResponses[guest.id]?.welcomeEvent ?? 'yes',
-      },
-    }));
-  };
-
-  const responseName = (guest: InvitationGuest) => responses[guest.id]?.name ?? guest.name;
-
-  const responseList = invitation ? invitation.guests.map((guest) => responses[guest.id] ?? {
-    guestId: guest.id,
-    name: guest.name,
-    wedding: 'yes' as Attendance,
-    welcomeEvent: 'yes' as Attendance,
-  }) : [];
-  const weddingYes = responseList.filter((response) => response.wedding === 'yes').length;
-  const welcomeYes = responseList.filter((response) => response.welcomeEvent === 'yes').length;
-  const activeStep = invitation ? 2 : 0;
-
-  return (
-    <Paper className="form-panel rsvp-panel" sx={{ p: { xs: 2, md: 4 }, maxWidth: 980, mx: 'auto' }}>
-      <Stack spacing={3}>
-        {message && <Alert severity="info">{message}</Alert>}
-
-        <Stack className="rsvp-steps" direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          {['Find invitation', 'Respond for each guest', 'Confirm contact'].map((label, index) => (
-            <Chip
-              key={label}
-              color={index <= activeStep ? 'primary' : 'default'}
-              variant={index <= activeStep ? 'filled' : 'outlined'}
-              label={`${index + 1}. ${label}`}
-            />
-          ))}
-        </Stack>
-
-        {!invitation && (
-          <Box component="form" onSubmit={searchByName}>
-            <Stack spacing={1.5}>
-              <Box>
-                <Typography variant="h5">Find your invitation</Typography>
-                <Typography color="text.secondary">Search your first or last name, then choose your household if more than one invitation matches.</Typography>
-              </Box>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <TextField required fullWidth label="First or last name" value={searchName} onChange={(event) => setSearchName(event.target.value)} />
-                <Button type="submit" variant="contained" disabled={searchStatus === 'loading'} sx={{ minWidth: 170 }}>
-                  {searchStatus === 'loading' ? 'Searching' : 'Find Invitation'}
-                </Button>
-              </Stack>
-            </Stack>
-          </Box>
-        )}
-
-        {!invitation && (
-          <Paper variant="outlined" className="rsvp-help-panel" sx={{ p: 2 }}>
-            <Stack spacing={1}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Already RSVP'd?</Typography>
-              <Typography color="text.secondary">
-                The easiest way to make changes is the update link in your confirmation email.
-              </Typography>
-              <Box component="form" onSubmit={searchByEmail}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField required fullWidth type="email" label="RSVP contact email" value={editEmail} onChange={(event) => setEditEmail(event.target.value)} />
-                  <Button type="submit" variant="outlined" disabled={searchStatus === 'loading'} sx={{ minWidth: 150 }}>
-                    Edit RSVP
-                  </Button>
-                </Stack>
-              </Box>
-            </Stack>
-          </Paper>
-        )}
-
-        {lookupMatches.length > 1 && !invitation && (
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Stack spacing={1.5}>
-              <Typography variant="h6">Choose your invitation</Typography>
-              <Typography color="text.secondary">More than one invitation matched that name.</Typography>
-              <Stack spacing={1}>
-                {lookupMatches.map((match) => (
-                  <Button key={match.invitationId} variant="outlined" onClick={() => loadInvitation(match.invitationId, 'new')} sx={{ justifyContent: 'flex-start' }}>
-                    {match.partyName}
-                  </Button>
-                ))}
-              </Stack>
-            </Stack>
-          </Paper>
-        )}
-
-        {nameSearchNeedsEmail && <Alert severity="info">This invitation already has an RSVP. To make changes, use the update link in the confirmation email, or enter the RSVP contact email above.</Alert>}
-        {searchStatus === 'loaded' && !invitation && lookupMatches.length === 0 && !nameSearchNeedsEmail && <Alert severity="warning">No invitation found. Try a first or last name exactly as it appears on the invitation.</Alert>}
-        {searchStatus === 'error' && <Alert severity="error">Unable to search invitations right now.</Alert>}
-        {invitation && (
-          <Box component="form" onSubmit={submit}>
-            <Stack spacing={3}>
-              <Paper variant="outlined" className="rsvp-found-card" sx={{ p: 2.5 }}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
-                  <Box>
-                    <Typography variant="overline" color="text.secondary">Invitation</Typography>
-                    <Typography variant="h5">{invitation.partyName}</Typography>
-                  </Box>
-                  <Chip color={existingRsvpId ? 'secondary' : 'primary'} label={existingRsvpId ? 'Updating RSVP' : 'New RSVP'} />
-                </Stack>
-              </Paper>
-
-              <Stack spacing={1}>
-                <Typography variant="h5">Wedding RSVP</Typography>
-                <Typography color="text.secondary">Please answer for each person so we can give catering an accurate count.</Typography>
-                {invitation.guests.map((guest, index) => (
-                  <motion.div
-                    key={`wedding-${guest.id}`}
-                    initial={{ opacity: 0, x: -16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.35, delay: index * 0.06, ease: [0.2, 0.9, 0.2, 1] }}
-                  >
-                    <Paper variant="outlined" className="guest-response-row" sx={{ p: 2 }}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-                        <Box sx={{ flexGrow: 1 }}>
-                          {isGuestPlaceholder(guest.name) ? (
-                            <TextField
-                              fullWidth
-                              label="Guest's name"
-                              value={responseName(guest)}
-                              onChange={(event) => updateGuestName(guest, event.target.value)}
-                              helperText="Please replace Guest with their name if you know it."
-                            />
-                          ) : (
-                            <Typography variant="h6">{responseName(guest)}</Typography>
-                          )}
-                        </Box>
-                        <ToggleButtonGroup
-                          exclusive
-                          color="primary"
-                          value={responses[guest.id]?.wedding ?? 'yes'}
-                          onChange={(_, value) => updateResponse(guest, 'wedding', value)}
-                          aria-label={`${responseName(guest)} wedding RSVP`}
-                        >
-                          <ToggleButton value="yes">Attending</ToggleButton>
-                          <ToggleButton value="no">Not attending</ToggleButton>
-                        </ToggleButtonGroup>
-                      </Stack>
-                    </Paper>
-                  </motion.div>
-                ))}
-              </Stack>
-
-              <Stack spacing={1}>
-                <Typography variant="h5">Welcome Event</Typography>
-                <Typography color="text.secondary">Please answer for the welcome event at Variant Brewing on Friday, November 27th, 2026.</Typography>
-                {invitation.guests.map((guest, index) => (
-                  <motion.div
-                    key={`welcome-${guest.id}`}
-                    initial={{ opacity: 0, x: -16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.35, delay: index * 0.06, ease: [0.2, 0.9, 0.2, 1] }}
-                  >
-                    <Paper variant="outlined" className="guest-response-row" sx={{ p: 2 }}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-                        <Typography variant="h6">{responseName(guest)}</Typography>
-                        <ToggleButtonGroup
-                          exclusive
-                          color="primary"
-                          value={responses[guest.id]?.welcomeEvent ?? 'yes'}
-                          onChange={(_, value) => updateResponse(guest, 'welcomeEvent', value)}
-                          aria-label={`${responseName(guest)} welcome event RSVP`}
-                        >
-                          <ToggleButton value="yes">Attending</ToggleButton>
-                          <ToggleButton value="no">Not attending</ToggleButton>
-                        </ToggleButtonGroup>
-                      </Stack>
-                    </Paper>
-                  </motion.div>
-                ))}
-              </Stack>
-
-              <Stack spacing={2}>
-                <Typography variant="h5">Confirmation</Typography>
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <TextField required fullWidth type="email" label="Email for confirmation" value={email} onChange={(event) => setEmail(event.target.value)} />
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <TextField fullWidth label="Phone for future text updates" value={phone} onChange={(event) => setPhone(event.target.value)} />
-                  </Grid>
-                </Grid>
-                <Paper variant="outlined" className="rsvp-summary" sx={{ p: 2 }}>
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <Typography variant="overline" color="text.secondary">Wedding</Typography>
-                      <Typography variant="h5">{weddingYes} attending, {responseList.length - weddingYes} not attending</Typography>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <Typography variant="overline" color="text.secondary">Welcome event</Typography>
-                      <Typography variant="h5">{welcomeYes} attending, {responseList.length - welcomeYes} not attending</Typography>
-                    </Grid>
-                  </Grid>
-                </Paper>
-              </Stack>
-
-              {status === 'saved' && <Alert severity="success">You're all set. A confirmation email with an update link will be sent to the contact email.</Alert>}
-              {status === 'error' && <Alert severity="error">{submitError}</Alert>}
-
-              <Button type="submit" variant="contained" size="large" disabled={status === 'saving'} endIcon={<SendIcon />}>
-                {status === 'saving' ? 'Submitting' : existingRsvpId ? 'Update RSVP' : 'Submit RSVP'}
-              </Button>
-            </Stack>
-          </Box>
-        )}
-      </Stack>
-    </Paper>
-  );
-}
-
-function RegistryPage() {
-  return (
-    <>
-      <PageHeader title="Registry & Honeymoon Fund" eyebrow="Thank you">
-        <Typography variant="h6">
-          Your presence is our greatest gift. If you would like to give, you can contribute to our honeymoon fund or choose a gift from our registry.
-        </Typography>
-      </PageHeader>
-      <Section title="Ways to Give">
-        <Stack spacing={4} sx={{ maxWidth: 1060, mx: 'auto', textAlign: 'center' }}>
-          <Paper className="lift-card" sx={{ p: { xs: 3, md: 4 } }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: 'center' }}>
-              <Box sx={{ display: 'grid', placeItems: 'center', flexShrink: 0, width: 64, height: 64, borderRadius: '50%', bgcolor: '#f5e7d0', color: 'primary.main' }}>
-                <CardGiftcardIcon sx={{ fontSize: 30 }} />
-              </Box>
-              <Box sx={{ flex: 1, textAlign: { xs: 'center', md: 'left' } }}>
-                <Typography variant="overline" color="primary">Wedding Registry</Typography>
-                <Typography variant="h3" sx={{ fontSize: { xs: 34, md: 40 }, mb: 0.5 }}>Williams Sonoma</Typography>
-                <Typography color="text.secondary">Browse our registry for gifts we’d love to use in our home.</Typography>
-              </Box>
-              <Button
-                href="https://www.williams-sonoma.com/registry/85s2q8jf66/registry-list.html"
-                target="_blank"
-                rel="noreferrer"
-                variant="contained"
-                size="large"
-              >
-                View our registry
-              </Button>
-            </Stack>
-          </Paper>
-          <Box>
-            <Typography variant="h3" sx={{ fontSize: { xs: 34, md: 40 }, mb: 1 }}>Honeymoon Fund</Typography>
-            <Typography color="text.secondary" sx={{ maxWidth: 680, mx: 'auto' }}>
-              Choose a payment option below to send a contribution directly to us. We’re so grateful for your love and support.
-            </Typography>
-          </Box>
-          <Grid container spacing={3} sx={{ alignItems: 'stretch' }}>
-            {honeymoonContributionOptions.map((option) => (
-              <Grid key={option.name} size={{ xs: 12, sm: 6, md: 4 }}>
-                <Paper className="registry-card lift-card" sx={{ p: 3, height: '100%', textAlign: 'center' }}>
-                  <Stack spacing={2} sx={{ height: '100%', alignItems: 'center' }}>
-                    <Typography variant="h4">{option.name}</Typography>
-                    <Box className="honeymoon-qr">
-                      <Box component="img" src={option.image} alt={`QR code to contribute with ${option.name}`} />
-                    </Box>
-                    <Typography color="text.secondary" sx={{ flexGrow: 1 }}>{option.detail}</Typography>
-                    {option.url ? (
-                      <Button component="a" href={option.url} target="_blank" rel="noreferrer" variant="contained" fullWidth>
-                        Open {option.name}
-                      </Button>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">Use a second device, or save this QR image and use your banking app's image-import scanner if available.</Typography>
-                    )}
-                  </Stack>
-                </Paper>
-              </Grid>
-            ))}
-          </Grid>
-        </Stack>
-      </Section>
-    </>
-  );
-}
-
-function TravelPage() {
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(wedding.venueAddress)}`;
-  const appleMapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(wedding.venueAddress)}`;
-  const hotelOptions = [
-    {
-      name: 'The Hotel at Avalon',
-      description: 'An Autograph Collection hotel in Avalon with elegant rooms and suites, a rooftop pool, and walkable shopping and dining.',
-      address: '9000 Avalon Boulevard, Alpharetta, GA 30009',
-      url: 'https://www.thehotelatavalon.com/',
-    },
-    {
-      name: 'The Hamilton Hotel',
-      description: 'A Curio Collection boutique hotel in downtown Alpharetta, blending vintage-inspired design with modern comforts and on-site dining.',
-      address: '35 Milton Avenue, Alpharetta, GA 30009',
-      url: 'https://thehamiltonhotel.com/',
-    },
-    {
-      name: 'Hilton Alpharetta Atlanta',
-      description: 'A full-service Alpharetta stay with an outdoor pool, restaurant, executive lounge, and complimentary parking.',
-      address: '5775 Windward Parkway, Alpharetta, GA 30005',
-      url: 'https://www.hilton.com/en/hotels/atltehh-hilton-alpharetta-atlanta/',
-    },
-  ];
-  const copyAddress = async () => {
-    await navigator.clipboard.writeText(`${wedding.venue}, ${wedding.venueAddress}`);
-  };
-
-  return (
-    <>
-      <PageHeader title="Travel" eyebrow="Getting there">
-        <Typography variant="h6">{wedding.venue} is in {wedding.city}. Plan for extra travel time from ATL, especially around Thanksgiving weekend.</Typography>
-      </PageHeader>
-      <Section title="Venue">
-        <Grid container spacing={3} sx={{ alignItems: 'stretch' }}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.45, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Paper className="form-panel" sx={{ p: { xs: 3, md: 4 }, height: '100%' }}>
-                <Stack spacing={2}>
-                  <Typography variant="h4">{wedding.venue}</Typography>
-                  <Typography color="text.secondary">{wedding.venueAddress}</Typography>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                    <Button component="a" href={googleMapsUrl} target="_blank" rel="noreferrer" variant="outlined">Google Maps</Button>
-                    <Button component="a" href={appleMapsUrl} target="_blank" rel="noreferrer" variant="outlined">Apple Maps</Button>
-                    <Button variant="outlined" onClick={copyAddress}>Copy address</Button>
-                  </Stack>
-                </Stack>
-              </Paper>
-            </motion.div>
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.45, delay: 0.1, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Paper className="form-panel" sx={{ p: { xs: 3, md: 4 }, height: '100%' }}>
-                <Stack spacing={2}>
-                  <FlightIcon color="primary" />
-                  <Typography variant="h5">Airport</Typography>
-                  <Typography color="text.secondary">Hartsfield-Jackson Atlanta International Airport is the main airport for out-of-town guests. Woodstock is north of Atlanta, so check drive times before leaving.</Typography>
-                </Stack>
-              </Paper>
-            </motion.div>
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.45, delay: 0.2, ease: [0.2, 0.9, 0.2, 1] }}
-            >
-              <Paper className="form-panel" sx={{ p: { xs: 3, md: 4 } }}>
-                <Stack spacing={2}>
-                  <RestaurantIcon color="primary" />
-                  <Typography variant="h5">Hotels</Typography>
-                  <Typography color="text.secondary">These Alpharetta-area hotels offer an elevated stay for the wedding weekend. Please book directly with the hotel; room blocks and transportation details will be shared if available.</Typography>
-                  <Grid container spacing={2}>
-                    {hotelOptions.map((hotel) => (
-                      <Grid key={hotel.name} size={{ xs: 12, md: 4 }}>
-                        <Paper variant="outlined" sx={{ p: 2.5, height: '100%' }}>
-                          <Stack spacing={1.25} sx={{ height: '100%' }}>
-                            <Typography variant="h6">{hotel.name}</Typography>
-                            <Typography color="text.secondary">{hotel.description}</Typography>
-                            <Typography variant="body2" color="text.secondary">{hotel.address}</Typography>
-                            <Box sx={{ pt: 0.5, mt: 'auto' }}>
-                              <Button component="a" href={hotel.url} target="_blank" rel="noreferrer" variant="outlined">Visit hotel website</Button>
-                            </Box>
-                          </Stack>
-                        </Paper>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </Stack>
-              </Paper>
-            </motion.div>
-          </Grid>
-        </Grid>
-      </Section>
-    </>
-  );
-}
-
 function GuestbookPage() {
   const [status, setStatus] = useState<Status>('idle');
   const [form, setForm] = useState({ name: '', message: '' });
@@ -1367,7 +443,7 @@ function GuestbookPage() {
   return (
     <>
       <PageHeader title="Guestbook" eyebrow="Leave a note">
-        <Typography variant="h6">Share a memory, a toast, or a message for the wedding weekend.</Typography>
+        <Typography variant="h6">Share a favorite memory or leave a private note for Nicole and Brandt.</Typography>
       </PageHeader>
       <Section title="Write A Message">
         <Paper className="form-panel" component="form" onSubmit={submit} sx={{ p: { xs: 2, md: 4 }, maxWidth: 820, mx: 'auto' }}>
@@ -2313,18 +1389,6 @@ function InvitationAdminTable({
         </Table>
       </TableContainer>
     </Stack>
-  );
-}
-
-function Footer() {
-  return (
-    <Box className="site-footer" component="footer" sx={{ py: 5, color: 'white' }}>
-      <Container>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between' }}>
-          <Typography>{wedding.couple} - {wedding.date}</Typography>
-        </Stack>
-      </Container>
-    </Box>
   );
 }
 
