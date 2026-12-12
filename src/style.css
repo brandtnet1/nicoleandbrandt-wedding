@@ -477,3 +477,391 @@ pre {
     transform: translate3d(-24px, 108vh, 0) rotate(360deg);
   }
 }
+
+/* Wedding keepsake. Recap components are scoped away from legacy forms. */
+.recap-nav,
+.recap-page,
+.recap-footer,
+.recap-dialog {
+  --recap-paper: #fbf5ea;
+  --recap-white: #fffbf4;
+  --recap-ink: #342722;
+  --recap-muted: #68554d;
+  --recap-wine: #702e3e;
+  --recap-wine-deep: #52212f;
+  --recap-brass: #795725;
+  --recap-line: #daccb7;
+  --recap-serif: 'Cormorant Garamond', Georgia, serif;
+  --recap-side: clamp(1.15rem, 5vw, 4.5rem);
+  --recap-width: 76rem;
+  color: var(--recap-ink);
+}
+
+.recap-nav {
+  background: var(--recap-paper);
+  border-block-end: 1px solid var(--recap-line);
+}
+
+.recap-nav-inner {
+  width: min(100%, var(--recap-width));
+  min-height: 4.35rem;
+  margin-inline: auto;
+  padding: 0.65rem var(--recap-side);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.3rem 1rem;
+}
+
+.recap-brand {
+  color: var(--recap-wine-deep);
+  font: 700 clamp(1.65rem, 3vw, 2.15rem) / 1.05 var(--recap-serif);
+  text-decoration: none;
+}
+
+.recap-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 clamp(0.55rem, 3vw, 1.6rem);
+}
+
+.recap-nav-links a,
+.recap-footer a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--recap-wine-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.3rem;
+}
+
+.recap-nav-links a:hover,
+.recap-nav-links a[aria-current='page'],
+.recap-footer a:hover {
+  text-decoration-color: currentColor;
+}
+
+.recap-page {
+  background:
+    radial-gradient(ellipse at 5% 0%, #f1e4ce 0%, transparent 36rem),
+    var(--recap-paper);
+}
+
+.recap-hero,
+.recap-section {
+  width: min(100%, var(--recap-width));
+  margin-inline: auto;
+  padding-inline: var(--recap-side);
+}
+
+.recap-hero {
+  padding-block: clamp(2.25rem, 7vw, 6.25rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.75rem, 5vw, 5rem);
+}
+
+.recap-hero-copy {
+  min-width: 0;
+}
+
+.recap-page :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--recap-wine-deep);
+  font-family: var(--recap-serif);
+  text-wrap: balance;
+}
+
+.recap-hero h1 {
+  max-width: 13ch;
+  margin-block: 0.15em 0.25em;
+  font-size: clamp(3.3rem, 10vw, 7.35rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+}
+
+.recap-hero-copy > p:not(.recap-eyebrow),
+.recap-section > p:not(.recap-eyebrow) {
+  max-width: 54ch;
+  margin-block: 0.8rem 0;
+  color: var(--recap-muted);
+  font-size: clamp(0.98rem, 1.7vw, 1.12rem);
+  line-height: 1.75;
+}
+
+.recap-eyebrow {
+  display: block;
+  margin: 0;
+  color: var(--recap-brass);
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.recap-hero-photo {
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.55rem, 1.35vw, 0.95rem);
+  background: var(--recap-white);
+  border: 1px solid var(--recap-line);
+  box-shadow: 0 1.25rem 3.75rem -1.8rem #50332d75;
+}
+
+.recap-hero-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: clamp(19rem, 58vw, 36rem);
+  aspect-ratio: 6 / 5;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.recap-hero-photo :is(figcaption, p) {
+  margin: 0;
+  padding: 0.62rem 0.32rem 0.18rem;
+  color: var(--recap-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.recap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block-start: 1.55rem;
+}
+
+.recap-actions .recap-button,
+.recap-dialog :is(button, .recap-button) {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--recap-wine);
+  border-radius: 2px;
+  background: var(--recap-wine);
+  color: var(--recap-white);
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.recap-actions .recap-button:hover,
+.recap-dialog :is(button, .recap-button):hover {
+  border-color: var(--recap-wine-deep);
+  background: var(--recap-wine-deep);
+  color: var(--recap-white);
+}
+
+.recap-actions .recap-button + .recap-button {
+  background: transparent;
+  color: var(--recap-wine-deep);
+}
+
+.recap-actions .recap-button + .recap-button:hover {
+  background: var(--recap-wine-deep);
+  color: var(--recap-white);
+}
+
+.recap-section {
+  padding-block: clamp(1.8rem, 5.5vw, 4.3rem);
+  scroll-margin-block-start: 1rem;
+}
+
+.recap-section + .recap-section {
+  border-block-start: 1px solid var(--recap-line);
+}
+
+.recap-section h2 {
+  margin-block-start: 0.18em;
+  font-size: clamp(2.45rem, 7vw, 4.75rem);
+  line-height: 0.98;
+  letter-spacing: -0.026em;
+}
+
+.recap-album-note {
+  max-width: 62ch;
+  margin-block: 1.2rem 0;
+  padding: 0.8rem 1rem;
+  border-inline-start: 2px solid var(--recap-brass);
+  background: var(--recap-white);
+  color: var(--recap-muted);
+  line-height: 1.65;
+}
+
+.recap-album-note p {
+  margin: 0;
+}
+
+.recap-gallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.8rem, 2.5vw, 1.55rem);
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-gallery-card,
+.recap-gallery-card > button {
+  min-width: 0;
+}
+
+.recap-gallery-card > button,
+button.recap-gallery-card {
+  display: grid;
+  width: 100%;
+  padding: 0.45rem;
+  gap: 0;
+  border: 1px solid var(--recap-line);
+  border-radius: 2px;
+  background: var(--recap-white);
+  color: var(--recap-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.recap-gallery-card > button:hover,
+button.recap-gallery-card:hover {
+  border-color: var(--recap-brass);
+}
+
+.recap-gallery-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.recap-gallery-card span {
+  display: block;
+  padding: 0.65rem 0.38rem 0.38rem;
+  color: var(--recap-wine-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+dialog.recap-dialog,
+.recap-dialog .MuiDialog-paper {
+  width: min(42rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(0.85rem, 2.6vw, 1.55rem);
+  overflow-y: auto;
+  border: 1px solid var(--recap-line);
+  border-radius: 3px;
+  background: var(--recap-white);
+  color: var(--recap-ink);
+}
+
+dialog.recap-dialog::backdrop {
+  background: rgba(42, 22, 27, 0.78);
+}
+
+.recap-dialog-head,
+.recap-dialog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.recap-dialog-head :is(h2, h3) {
+  margin: 0;
+  color: var(--recap-wine-deep);
+  font: 700 1.9rem / 1.1 var(--recap-serif);
+}
+
+.recap-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 58dvh;
+  margin-block: 0.8rem;
+  background: var(--recap-paper);
+  object-fit: contain;
+}
+
+.recap-dialog figure {
+  margin-inline: 0;
+}
+
+.recap-dialog figcaption {
+  color: var(--recap-muted);
+  font-size: 0.86rem;
+}
+
+.recap-dialog button:disabled {
+  border-color: var(--recap-line);
+  background: var(--recap-paper);
+  color: var(--recap-muted);
+  cursor: default;
+}
+
+.recap-signoff {
+  margin-block-start: 0;
+}
+
+.recap-footer {
+  padding: clamp(1.3rem, 4vw, 2.65rem) var(--recap-side);
+  border-block-start: 1px solid var(--recap-line);
+  background: var(--recap-paper);
+  color: var(--recap-muted);
+  text-align: center;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.recap-footer p {
+  margin: 0.4rem 0;
+}
+
+.recap-nav :focus-visible,
+.recap-page :focus-visible,
+.recap-footer :focus-visible,
+.recap-dialog :focus-visible {
+  outline: 3px solid var(--recap-wine);
+  outline-offset: 3px;
+}
+
+@media (min-width: 30rem) {
+  .recap-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 54rem) {
+  .recap-hero {
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  }
+
+  .recap-hero-photo img {
+    aspect-ratio: 5 / 4;
+  }
+
+  .recap-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
